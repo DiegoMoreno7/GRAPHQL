@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cliente GraphQL</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f4f9; color: #333; padding: 20px; }
+        h1, h2 { color: #e00082; }
+        #user-list { list-style-type: none; padding: 0; }
+        #user-list li { background-color: #fff; border: 1px solid #ddd; margin-bottom: 10px; padding: 15px; border-radius: 4px; }
+        form { background-color: #fff; padding: 20px; border-radius: 4px; border: 1px solid #ddd; }
+        input { width: calc(100% - 22px); padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { background-color: #e00082; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #c50071; }
+    </style>
+</head>
+<body>
+
+    <h1>&#128101; Lista de Usuarios</h1>
+    <ul id="user-list">
+        <li>Cargando usuarios...</li>
+    </ul>
+
+    <h2>&#10133; Crear Nuevo Usuario</h2>
+    <form id="create-user-form">
+        <input type="text" id="name" name="name" placeholder="Nombre" required>
+        <input type="number" id="age" name="age" placeholder="Edad" required>
+        <input type="email" id="email" name="email" placeholder="Email" required>
+        <button type="submit">Crear Usuario</button>
+    </form>
+
+    <script>
+        const API_URL = 'http://localhost:4000/';
+        const userList = document.getElementById('user-list');
+        const createUserForm = document.getElementById('create-user-form');
+
+        // Función para ejecutar una consulta o mutación a la API
+        async function fetchGraphQL(query, variables = {}) {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    query: query,
+                    variables: variables,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Error en la red al contactar la API');
+            }
+
+            return await response.json();
+        }
+
+        // Función para obtener y renderizar todos los usuarios
+        async function fetchAndRenderUsers() {
+            const query = `
+                query {
+                    GetAllUsers {
+                        id
+                        name
+                        age
+                        email
+                    }
+                }
+            `;
+            try {
+                const result = await fetchGraphQL(query);
+                const users = result.data.GetAllUsers;
+
+                userList.innerHTML = ''; // Limpiar la lista
+                if (users.length === 0) {
+                    userList.innerHTML = '<li>No hay usuarios.</li>';
+                    return;
+                }
+
+                users.forEach(user => {
+                    const li = document.createElement('li');
+                    li.textContent = `ID: ${user.id} - ${user.name} (${user.age} años) - ${user.email}`;
+                    userList.appendChild(li);
+                });
+            } catch (error) {
+                userList.innerHTML = `<li>Error al cargar usuarios: ${error.message}</li>`;
+            }
+        }
+
+        // Event listener para el formulario de creación
+        createUserForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const name = event.target.name.value;
+            const age = parseInt(event.target.age.value, 10);
+            const email = event.target.email.value;
+
+            const mutation = `
+                mutation CreateUser($name: String!, $age: Int, $email: String!) {
+                    createUser(name: $name, age: $age, email: $email) {
+                        id
+                        name
+                    }
+                }
+            `;
+
+            try {
+                const result = await fetchGraphQL(mutation, { name, age, email });
+                alert(`Usuario "${result.data.createUser.name}" creado con éxito!`);
+                createUserForm.reset(); // Limpiar el formulario
+                fetchAndRenderUsers(); // Volver a cargar la lista de usuarios
+            } catch (error) {
+                alert(`Error al crear el usuario: ${error.message}`);
+            }
+        });
+
+        // Cargar los usuarios iniciales cuando la página esté lista
+        document.addEventListener('DOMContentLoaded', fetchAndRenderUsers);
+    </script>
+
+</body>
+</html>
